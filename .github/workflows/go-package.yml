@@ -1,0 +1,57 @@
+name: Go package
+
+# Called by each Go package's CI, and by the framework canary with a repository and a
+# framework branch.
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: Repository to test (default the caller)
+        type: string
+        default: ''
+      framework-ref:
+        description: go.laravel.com branch or tag to test against instead of go.mod (canary)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test (${{ matrix.go }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [min, stable]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
+          go-version-file: ${{ matrix.go == 'min' && 'go.mod' || '' }}
+      - name: Use the framework branch
+        if: inputs.framework-ref != ''
+        env:
+          REF: ${{ inputs.framework-ref }}
+        run: go get "go.laravel.com@$REF" && go mod tidy
+      - name: Verify module files
+        if: inputs.framework-ref == ''
+        run: go mod tidy -diff
+      - name: Check formatting
+        if: matrix.go == 'stable'
+        run: out=$(gofmt -l .) && test -z "$out"
+      - run: go vet ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      - run: go test -race -count=1 ./...
+      - name: govulncheck
+        if: matrix.go == 'stable' && inputs.framework-ref == ''
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

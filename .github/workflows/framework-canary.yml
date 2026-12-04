@@ -1,0 +1,36 @@
+name: Framework canary
+
+# Tests every package against the head of the Laravel Go and Laravel Rust 0.x branches, so a
+# breaking change shows up before it is released. Add a new package to its matrix.
+on:
+  schedule:
+    - cron: '17 9 * * *' # 04:17 ET
+  workflow_dispatch:
+    inputs:
+      framework-ref:
+        description: Framework branch or tag
+        default: 0.x
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [laravel-phone-go, laravel-meta-capi-go, laravel-klaviyo-go]
+    uses: ./.github/workflows/go-package.yml
+    with:
+      repository: f4llenz/${{ matrix.repo }}
+      framework-ref: ${{ inputs.framework-ref || '0.x' }}
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [laravel-meta-capi-rust, laravel-klaviyo-rust]
+    uses: ./.github/workflows/rust-package.yml
+    with:
+      repository: f4llenz/${{ matrix.repo }}
+      framework-ref: ${{ inputs.framework-ref || '0.x' }}

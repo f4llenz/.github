@@ -1,0 +1,50 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Renovate policy for the f4llenz Laravel Go and Laravel Rust packages",
+  "extends": ["config:recommended"],
+  "timezone": "America/New_York",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "description": "The minimum Go version is a policy choice, not an update",
+      "matchDepTypes": ["golang", "toolchain"],
+      "enabled": false
+    },
+    {
+      "description": "Auto-merge patch and minor updates of stable (1.x and later) dependencies once CI passes",
+      "matchUpdateTypes": ["patch", "minor", "digest"],
+      "matchCurrentVersion": "!/^v?0\\./",
+      "automerge": true
+    },
+    {
+      "description": "golang.org/x stays on 0.x but keeps its API",
+      "matchPackageNames": ["/^golang\\.org/x//"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "automerge": true
+    },
+    {
+      "description": "Laravel Go and Laravel Rust: one PR per repo as soon as a release is seen, reviewed by hand",
+      "groupName": "Laravel framework",
+      "matchPackageNames": ["go.laravel.com", "laravel-rust", "/^laravel-rust-/"],
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "labels": ["framework"]
+    },
+    {
+      "description": "libphonenumber metadata: the CHANGELOG names the metadata version, so review by hand",
+      "groupName": "phone metadata",
+      "matchPackageNames": ["github.com/nyaruka/phonenumbers/v2", "phonenumber"],
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null,
+      "automerge": false,
+      "labels": ["metadata"]
+    }
+  ]
+}

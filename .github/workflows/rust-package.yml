@@ -1,0 +1,98 @@
+name: Rust package
+
+# Called by each Rust package's CI, and by the framework canary with a repository and a
+# framework branch.
+on:
+  workflow_call:
+    inputs:
+      repository:
+        description: Repository to test (default the caller)
+        type: string
+        default: ''
+      framework-ref:
+        description: laravel/rust-framework branch to test against instead of crates.io (canary)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test (${{ matrix.rust }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: [msrv, stable]
+    env:
+      # The canary rewrites Cargo.lock, so it cannot run locked.
+      LOCKED: ${{ inputs.framework-ref == '' && '--locked' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+      - name: Pick the toolchain
+        id: tc
+        run: |
+          if [ "${{ matrix.rust }}" = msrv ]; then
+            v=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].rust_version')
+            test "$v" != null
+          else
+            v=stable
+          fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.v }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Use the framework branch
+        if: inputs.framework-ref != ''
+        env:
+          REF: ${{ inputs.framework-ref }}
+        run: |
+          # A [patch] would be ignored once the branch version leaves the ^0.x requirement, so
+          # point every direct laravel-rust* dependency at the git branch instead.
+          sed -i -E '/^[A-Za-z0-9_-]+ *= *\{/{/laravel-rust/ s#version *= *"[^"]*"#git = "https://github.com/laravel/rust-framework", branch = "'"$REF"'"#}' Cargo.toml
+          cargo update
+          cargo metadata --format-version 1 \
+            | jq -e '[.packages[] | select(.name == "laravel-rust") | .source] | length > 0 and all(startswith("git+"))'
+      - name: Check (MSRV)
+        if: matrix.rust == 'msrv'
+        run: cargo check $LOCKED --all-targets --all-features
+      - name: Check formatting
+        if: matrix.rust == 'stable'
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        if: matrix.rust == 'stable'
+        run: cargo clippy $LOCKED --all-targets --all-features -- -D warnings
+      - name: Test
+        if: matrix.rust == 'stable'
+        run: cargo test $LOCKED --all-targets --all-features
+      - name: Doc tests
+        if: matrix.rust == 'stable'
+        run: cargo test $LOCKED --doc --all-features
+      - name: Docs
+        if: matrix.rust == 'stable' && inputs.framework-ref == ''
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --no-deps --all-features
+      - name: Package
+        if: matrix.rust == 'stable' && inputs.framework-ref == ''
+        run: cargo package --locked
+
+  deny:
+    if: inputs.framework-ref == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+      - uses: EmbarkStudios/cargo-deny-action@v2
