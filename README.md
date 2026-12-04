@@ -14,7 +14,8 @@ Shared automation for the Laravel Go and Laravel Rust packages.
 
 1. Create the repository from `laravel-go-package-template` or `laravel-rust-package-template`.
 2. Add it to the matrix in `framework-canary.yml`.
-3. Run the settings in the template's README.
+3. Run `bin/package-settings.sh f4llenz/<repo>` from this repository: security, auto-merge,
+   CodeQL, immutable releases, `main` protection and the release-tag ruleset.
 4. Rust: after the first `cargo publish`, add a Trusted Publisher on crates.io (repository
    `f4llenz/<repo>`, workflow `release.yml`).
 
