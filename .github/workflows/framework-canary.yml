@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       framework-ref:
-        description: Framework branch or tag
+        description: Framework branch (a tag works for the Go jobs only)
         default: 0.x
 
 permissions:
